@@ -1801,7 +1801,7 @@ bool susfs_is_priority_uid_filtered(uid_t uid) {
 #endif // #ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
 
 /* susfs avc log spoofing */
-DEFINE_STATIC_KEY_FALSE(susfs_is_avc_log_spoofing_enabled);
+DEFINE_STATIC_KEY_TRUE(susfs_is_avc_log_spoofing_enabled);
 
 void susfs_set_avc_log_spoofing(void __user **user_info) {
 	struct st_susfs_avc_log_spoofing info = {0};

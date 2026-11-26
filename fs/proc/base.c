@@ -1834,6 +1834,18 @@ static int do_proc_readlink(struct path *path, char __user *buffer, int buflen)
 	len = PTR_ERR(pathname);
 	if (IS_ERR(pathname))
 		goto out;
+#ifdef CONFIG_KSU_SUSFS
+	if (unlikely(!strcmp(pathname, "/data/adb/hosts")) &&
+	    susfs_is_current_proc_umounted_app()) {
+		static const char spoofed_hosts[] = "/system/etc/hosts";
+		len = sizeof(spoofed_hosts) - 1;
+		if (len > buflen)
+			len = buflen;
+		if (copy_to_user(buffer, spoofed_hosts, len))
+			len = -EFAULT;
+		goto out;
+	}
+#endif
 	len = tmp + PAGE_SIZE - 1 - pathname;
 
 	if (len > buflen)

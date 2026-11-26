@@ -39,17 +39,30 @@ echo "== KSU=$KSU KSU_REF=$KSU_REF SUSFS=$SUSFS JOBS=$JOBS CCACHE=$USE_CCACHE"
 echo "-g$(git rev-parse --short=12 HEAD)" > .scmversion
 
 # ---------------------------------------------------------------------------
-# SukiSU-Nova: official setup.sh from builtin branch, tracking the given ref
+# SukiSU-Nova: upstream Forgejo builtin (with GitHub fallback)
 # ---------------------------------------------------------------------------
 if [ "$KSU" = "true" ]; then
+	KSU_FORGEJO_URL="https://git.zako.shirkneko.top:20004/shirkneko/SukiSU.git"
+	KSU_GITHUB_URL="https://github.com/SukiSU-Nova/SukiSU-Nova.git"
 	if [ ! -d KernelSU ]; then
-		curl -LSs "https://raw.githubusercontent.com/SukiSU-Nova/SukiSU-Nova/builtin/kernel/setup.sh" | bash -s "$KSU_REF"
+		if git clone --branch "$KSU_REF" "$KSU_FORGEJO_URL" KernelSU 2>/dev/null || \
+		   (rm -rf KernelSU && git clone "$KSU_FORGEJO_URL" KernelSU && git -C KernelSU checkout "$KSU_REF"); then
+			echo "== Cloned SukiSU-Nova from upstream Forgejo ($KSU_REF)"
+		else
+			echo "== Forgejo unreachable, falling back to GitHub mirror ($KSU_REF)"
+			rm -rf KernelSU
+			git clone "$KSU_GITHUB_URL" KernelSU
+			git -C KernelSU checkout "$KSU_REF"
+		fi
 	else
 		echo "== KernelSU already present, checking out $KSU_REF"
 		git -C KernelSU fetch --tags origin
 		git -C KernelSU checkout -q "$KSU_REF"
 		git -C KernelSU pull -q --ff-only || true
 	fi
+	ln -sfn "../KernelSU/kernel" drivers/kernelsu
+	grep -q "kernelsu" drivers/Makefile || printf "\nobj-\$(CONFIG_KSU) += kernelsu/\n" >> drivers/Makefile
+	grep -q 'source "drivers/kernelsu/Kconfig"' drivers/Kconfig || sed -i '/endmenu/i\source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 	echo "== SukiSU-Nova commit: $(git -C KernelSU rev-parse HEAD)"
 
 	# Patch SukiSU-Nova (builtin) for Linux 4.14 non-GKI compatibility:
@@ -59,6 +72,35 @@ if [ "$KSU" = "true" ]; then
 	sed -i 's/!access_ok(/!ksu_access_ok(/g' KernelSU/kernel/extension/kpm/kpm.c
 	# 3. Qualcomm 4.14 backported task_struct->thread_pid from 4.19 (replacing pids[PIDTYPE_PID])
 	sed -i 's/LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)/LINUX_VERSION_CODE < KERNEL_VERSION(4, 14, 0)/g' KernelSU/kernel/extension/kpm/super_access.c
+	# 4. Silence all KernelSU dmesg output unless CONFIG_KSU_DEBUG is enabled (stealth / KSU_NOPRINTK)
+	cat > KernelSU/kernel/include/klog.h <<'EOF'
+#ifndef __KSU_H_KLOG
+#define __KSU_H_KLOG
+
+#include <linux/printk.h>
+
+#ifdef pr_fmt
+#undef pr_fmt
+#define pr_fmt(fmt) "KernelSU: " fmt
+#endif
+
+#ifndef CONFIG_KSU_DEBUG
+#undef pr_info
+#define pr_info(fmt, ...) no_printk(KERN_INFO pr_fmt(fmt), ##__VA_ARGS__)
+#undef pr_notice
+#define pr_notice(fmt, ...) no_printk(KERN_NOTICE pr_fmt(fmt), ##__VA_ARGS__)
+#undef pr_warn
+#define pr_warn(fmt, ...) no_printk(KERN_WARNING pr_fmt(fmt), ##__VA_ARGS__)
+#undef pr_warn_once
+#define pr_warn_once(fmt, ...) no_printk(KERN_WARNING pr_fmt(fmt), ##__VA_ARGS__)
+#undef pr_alert
+#define pr_alert(fmt, ...) no_printk(KERN_ALERT pr_fmt(fmt), ##__VA_ARGS__)
+#undef pr_err
+#define pr_err(fmt, ...) no_printk(KERN_ERR pr_fmt(fmt), ##__VA_ARGS__)
+#endif
+
+#endif
+EOF
 fi
 
 # ---------------------------------------------------------------------------
