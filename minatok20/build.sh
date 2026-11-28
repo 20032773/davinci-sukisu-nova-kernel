@@ -166,7 +166,7 @@ if [ "$KSU" = "true" ]; then
 		fi
 	fi
 fi
-for opt in AUDIT KALLSYMS KALLSYMS_ALL LTO_CLANG THINLTO F2FS_FS_COMPRESSION KLAPSE; do
+for opt in AUDIT KALLSYMS KALLSYMS_ALL LTO_CLANG THINLTO F2FS_FS_COMPRESSION KLAPSE LRU_GEN LRU_GEN_ENABLED; do
 	grep -q "^CONFIG_${opt}=y" "$OUT/.config" || { echo "CONFIG_${opt} must stay enabled"; exit 1; }
 done
 if grep -q '^CONFIG_ZRAM_WRITEBACK=y' "$OUT/.config"; then
