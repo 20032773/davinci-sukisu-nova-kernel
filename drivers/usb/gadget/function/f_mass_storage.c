@@ -1332,11 +1332,9 @@ static int do_read_cd(struct fsg_common *common)
 				       PAGE_SIZE - partial_page);
 
 		bh = common->next_buffhd_to_fill;
-		while (bh->state != BUF_STATE_EMPTY) {
-			rc = sleep_thread(common, true);
-			if (rc)
-				return rc;
-		}
+		rc = sleep_thread(common, false, bh);
+		if (rc)
+			return rc;
 		if (amount == 0) {
 			curlun->sense_data =
 				SS_LOGICAL_BLOCK_ADDRESS_OUT_OF_RANGE;
