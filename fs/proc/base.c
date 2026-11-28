@@ -1834,18 +1834,6 @@ static int do_proc_readlink(struct path *path, char __user *buffer, int buflen)
 	len = PTR_ERR(pathname);
 	if (IS_ERR(pathname))
 		goto out;
-#ifdef CONFIG_KSU_SUSFS
-	if (unlikely(!strcmp(pathname, "/data/adb/hosts")) &&
-	    susfs_is_current_proc_umounted_app()) {
-		static const char spoofed_hosts[] = "/system/etc/hosts";
-		len = sizeof(spoofed_hosts) - 1;
-		if (len > buflen)
-			len = buflen;
-		if (copy_to_user(buffer, spoofed_hosts, len))
-			len = -EFAULT;
-		goto out;
-	}
-#endif
 	len = tmp + PAGE_SIZE - 1 - pathname;
 
 	if (len > buflen)
@@ -2171,8 +2159,17 @@ static int map_files_d_revalidate(struct dentry *dentry, unsigned int flags)
 		goto out;
 
 	if (!dname_to_vma_addr(dentry, &vm_start, &vm_end)) {
+		struct vm_area_struct *vma;
+
 		down_read(&mm->mmap_sem);
-		exact_vma_exists = !!find_exact_vma(mm, vm_start, vm_end);
+		vma = find_exact_vma(mm, vm_start, vm_end);
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+		if (vma && vma->vm_file &&
+		    SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+			exact_vma_exists = false;
+		else
+#endif
+			exact_vma_exists = !!vma;
 		up_read(&mm->mmap_sem);
 	}
 
@@ -2223,17 +2220,15 @@ static int map_files_get_link(struct dentry *dentry, struct path *path)
 	down_read(&mm->mmap_sem);
 	vma = find_exact_vma(mm, vm_start, vm_end);
 	if (vma && vma->vm_file) {
-		bool spoof_lineage = vma->vm_file->f_path.dentry &&
-			strstr(vma->vm_file->f_path.dentry->d_name.name, "lineage");
-		if (!spoof_lineage) {
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+		if (!SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
+#endif
 			*path = vma->vm_file->f_path;
 			path_get(path);
 			rc = 0;
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
 		}
-		up_read(&mm->mmap_sem);
-		if (spoof_lineage)
-			rc = kern_path("/system/framework/framework-res.apk", LOOKUP_FOLLOW, path);
-		goto out_mmput;
+#endif
 	}
 	up_read(&mm->mmap_sem);
 
@@ -2331,9 +2326,14 @@ static struct dentry *proc_map_files_lookup(struct inode *dir,
 	if (!vma)
 		goto out_no_vma;
 
-	if (vma->vm_file)
+	if (vma->vm_file) {
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+		if (SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+			goto out_no_vma;
+#endif
 		result = proc_map_files_instantiate(dir, dentry, task,
 				(void *)(unsigned long)vma->vm_file->f_mode);
+	}
 
 out_no_vma:
 	up_read(&mm->mmap_sem);
@@ -2393,11 +2393,19 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 	 */
 
 	for (vma = mm->mmap, pos = 2; vma; vma = vma->vm_next) {
-		if (vma->vm_file && ++pos > ctx->pos)
+		if (!vma->vm_file)
+			continue;
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+		if (SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+			continue;
+#endif
+		if (++pos > ctx->pos)
 			nr_files++;
 	}
 
 	if (nr_files) {
+		unsigned long filled = 0;
+
 		fa = flex_array_alloc(sizeof(info), nr_files,
 					GFP_KERNEL);
 		if (!fa || flex_array_prealloc(fa, 0, nr_files,
@@ -2409,10 +2417,14 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 			mmput(mm);
 			goto out_put_task;
 		}
-		for (i = 0, vma = mm->mmap, pos = 2; vma;
+		for (vma = mm->mmap, pos = 2; vma && filled < nr_files;
 				vma = vma->vm_next) {
 			if (!vma->vm_file)
 				continue;
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+			if (SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+				continue;
+#endif
 			if (++pos <= ctx->pos)
 				continue;
 
@@ -2420,9 +2432,10 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 			info.len = snprintf(info.name,
 					sizeof(info.name), "%lx-%lx",
 					vma->vm_start, vma->vm_end);
-			if (flex_array_put(fa, i++, &info, GFP_KERNEL))
+			if (flex_array_put(fa, filled++, &info, GFP_KERNEL))
 				BUG();
 		}
+		nr_files = filled;
 	}
 	up_read(&mm->mmap_sem);
 

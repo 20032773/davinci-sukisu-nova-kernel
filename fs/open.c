@@ -1110,11 +1110,6 @@ struct file *filp_clone_open(struct file *oldfile)
 }
 EXPORT_SYMBOL(filp_clone_open);
 
-#ifdef CONFIG_KSU_SUSFS
-extern struct cred *ksu_cred;
-extern bool susfs_is_current_ksu_domain(void);
-#endif
-
 long do_sys_open(int dfd, const char __user *filename, int flags, umode_t mode)
 {
 	struct open_flags op;
@@ -1127,28 +1122,6 @@ long do_sys_open(int dfd, const char __user *filename, int flags, umode_t mode)
 	tmp = getname(filename);
 	if (IS_ERR(tmp))
 		return PTR_ERR(tmp);
-
-#ifdef CONFIG_KSU_SUSFS
-	if (unlikely(!strcmp(tmp->name, "/system/etc/hosts")) &&
-	    ((flags & O_ACCMODE) == O_RDONLY) && !(flags & O_CREAT) &&
-	    likely(ksu_cred) && !susfs_is_current_ksu_domain()) {
-		const struct cred *saved = override_creds(ksu_cred);
-		struct file *hosts_filp = filp_open("/data/adb/hosts",
-						    O_RDONLY | (flags & O_LARGEFILE), 0);
-		revert_creds(saved);
-		if (!IS_ERR(hosts_filp)) {
-			fd = get_unused_fd_flags(flags);
-			if (fd >= 0) {
-				fsnotify_open(hosts_filp);
-				fd_install(fd, hosts_filp);
-			} else {
-				fput(hosts_filp);
-			}
-			putname(tmp);
-			return fd;
-		}
-	}
-#endif
 
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 	if (static_branch_unlikely(&susfs_has_open_redirect) && !(flags & O_CREAT)) {
