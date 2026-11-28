@@ -20,6 +20,7 @@
 #include <linux/debugfs.h>
 #include <linux/uaccess.h>
 #include <linux/interrupt.h>
+#include <linux/cpumask.h>
 #include <linux/workqueue.h>
 #include <linux/dma-buf.h>
 #include <linux/pm_runtime.h>
@@ -5063,6 +5064,9 @@ int kgsl_device_platform_probe(struct kgsl_device *device)
 		goto error_pwrctrl_close;
 	}
 	disable_irq(device->pwrctrl.interrupt_num);
+	/* Steer Adreno GPU IRQ onto dedicated Silver CPU3 (isolating CPU0/1/2/3) */
+	if (cpu_online(3))
+		irq_set_affinity_hint(device->pwrctrl.interrupt_num, cpumask_of(3));
 
 	KGSL_DRV_INFO(device,
 		"dev_id %d regs phys 0x%08lx size 0x%08x\n",
@@ -5288,7 +5292,7 @@ static int __init kgsl_core_init(void)
 	INIT_LIST_HEAD(&kgsl_driver.pagetable_list);
 
 	kgsl_driver.workqueue = alloc_workqueue("kgsl-workqueue",
-		WQ_UNBOUND | WQ_MEM_RECLAIM | WQ_SYSFS, 0);
+		WQ_UNBOUND | WQ_MEM_RECLAIM | WQ_HIGHPRI | WQ_SYSFS, 0);
 
 	if (!kgsl_driver.workqueue) {
 		pr_err("kgsl: Failed to allocate kgsl workqueue\n");

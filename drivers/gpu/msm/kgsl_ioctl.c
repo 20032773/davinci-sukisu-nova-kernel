@@ -170,6 +170,10 @@ long kgsl_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
 	struct kgsl_device *device = dev_priv->device;
 	long ret;
 
+	if (unlikely(dev_priv->process_priv &&
+		     pid_nr(dev_priv->process_priv->pid) != task_tgid_nr(current)))
+		return -EPERM;
+
 	ret = kgsl_ioctl_helper(filep, cmd, arg, kgsl_ioctl_funcs,
 		ARRAY_SIZE(kgsl_ioctl_funcs));
 

@@ -372,8 +372,13 @@ long kgsl_compat_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
 {
 	struct kgsl_device_private *dev_priv = filep->private_data;
 	struct kgsl_device *device = dev_priv->device;
+	long ret;
 
-	long ret = kgsl_ioctl_helper(filep, cmd, arg, kgsl_compat_ioctl_funcs,
+	if (unlikely(dev_priv->process_priv &&
+		     pid_nr(dev_priv->process_priv->pid) != task_tgid_nr(current)))
+		return -EPERM;
+
+	ret = kgsl_ioctl_helper(filep, cmd, arg, kgsl_compat_ioctl_funcs,
 		ARRAY_SIZE(kgsl_compat_ioctl_funcs));
 
 	/*
