@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       ksu_ref:
-        description: "SukiSU-Nova branch / tag / commit (default: builtin for 4.14 non-GKI)"
+        description: "SukiSU-Nova branch / tag / commit (default: builtin-old for 4.14 KPM support)"
         required: true
-        default: "builtin"
+        default: "builtin-old"
       susfs:
         description: "Enable SUSFS (inline hook). Off = SukiSU-Nova manual hook"
         type: boolean

@@ -21,7 +21,7 @@ cd "$ROOT"
 : "${CLANG_DIR:?CLANG_DIR must point to an AOSP clang prebuilt}"
 OUT="${OUT:-$ROOT/out}"
 KSU="${KSU:-true}"
-KSU_REF="${KSU_REF:-builtin}"
+KSU_REF="${KSU_REF:-builtin-old}"
 SUSFS="${SUSFS:-true}"
 JOBS="${JOBS:-$(nproc)}"
 if [ -z "${USE_CCACHE:-}" ]; then
@@ -49,10 +49,10 @@ if [ "$KSU" = "true" ]; then
 		   (rm -rf KernelSU && git clone "$KSU_FORGEJO_URL" KernelSU && git -C KernelSU checkout "$KSU_REF"); then
 			echo "== Cloned SukiSU-Nova from upstream Forgejo ($KSU_REF)"
 		else
-			echo "== Forgejo unreachable, falling back to GitHub mirror ($KSU_REF)"
+			echo "== Forgejo unreachable, falling back to GitHub mirror"
 			rm -rf KernelSU
 			git clone "$KSU_GITHUB_URL" KernelSU
-			git -C KernelSU checkout "$KSU_REF"
+			git -C KernelSU checkout "$KSU_REF" 2>/dev/null || git -C KernelSU checkout builtin
 		fi
 	else
 		echo "== KernelSU already present, checking out $KSU_REF"
@@ -65,13 +65,13 @@ if [ "$KSU" = "true" ]; then
 	grep -q 'source "drivers/kernelsu/Kconfig"' drivers/Kconfig || sed -i '/endmenu/i\source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 	echo "== SukiSU-Nova commit: $(git -C KernelSU rev-parse HEAD)"
 
-	# Patch SukiSU-Nova (builtin) for Linux 4.14 non-GKI compatibility:
+	# Patch SukiSU-Nova (builtin-old) for Linux 4.14 non-GKI + KPM compatibility:
 	# 1. <linux/static_call.h> only exists on 5.10+ (and is unused in KernelSU)
-	sed -i '/#include <linux\/static_call.h>/d' KernelSU/kernel/kernel_includes.h
+	[ -f KernelSU/kernel/kernel_includes.h ] && sed -i '/#include <linux\/static_call.h>/d' KernelSU/kernel/kernel_includes.h
 	# 2. Linux 4.14 access_ok() takes 3 arguments; use ksu_access_ok() wrapper from kernel_compat.h
-	sed -i 's/!access_ok(/!ksu_access_ok(/g' KernelSU/kernel/extension/kpm/kpm.c
+	[ -f KernelSU/kernel/extension/kpm/kpm.c ] && sed -i 's/!access_ok(/!ksu_access_ok(/g' KernelSU/kernel/extension/kpm/kpm.c
 	# 3. Qualcomm 4.14 backported task_struct->thread_pid from 4.19 (replacing pids[PIDTYPE_PID])
-	sed -i 's/LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)/LINUX_VERSION_CODE < KERNEL_VERSION(4, 14, 0)/g' KernelSU/kernel/extension/kpm/super_access.c
+	[ -f KernelSU/kernel/extension/kpm/super_access.c ] && sed -i 's/LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0)/LINUX_VERSION_CODE < KERNEL_VERSION(4, 14, 0)/g' KernelSU/kernel/extension/kpm/super_access.c
 	# 4. Silence all KernelSU dmesg output unless CONFIG_KSU_DEBUG is enabled (stealth / KSU_NOPRINTK)
 	cat > KernelSU/kernel/include/klog.h <<'EOF'
 #ifndef __KSU_H_KLOG
