@@ -29,7 +29,7 @@ if [ -z "${USE_CCACHE:-}" ]; then
 fi
 
 export PATH="$CLANG_DIR/bin:$PATH"
-export KBUILD_BUILD_USER="sukisu-nova"
+export KBUILD_BUILD_USER="minato-k20"
 export KBUILD_BUILD_HOST="github-actions"
 
 echo "== clang: $(clang --version | head -n1)"

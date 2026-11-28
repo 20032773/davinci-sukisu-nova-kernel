@@ -120,9 +120,9 @@ jobs:
           SHORT_SHA=$(git rev-parse --short=12 HEAD)
           KSU_SHA=$(git -C KernelSU rev-parse --short=12 HEAD)
           if [ "${{ inputs.susfs }}" = "true" ]; then VARIANT=susfs; else VARIANT=nosusfs; fi
-          ZIP="sukisu-nova-davinci-${VARIANT}-$(date -u +%Y%m%d)-${SHORT_SHA}.zip"
+          ZIP="minato-k20-davinci-${VARIANT}-$(date -u +%Y%m%d)-${SHORT_SHA}.zip"
 
-          cat > ak3/sukisu-nova-build-info.txt <<EOF
+          cat > ak3/minato-k20-build-info.txt <<EOF
           kernel.release: ${RELEASE}
           source: ${{ github.server_url }}/${{ github.repository }}/commit/$(git rev-parse HEAD)
           sukisu-nova: $(git -C KernelSU rev-parse HEAD)

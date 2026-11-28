@@ -139,7 +139,7 @@ ls /sys/kernel/sound_control/
 ```bash
 adb reboot recovery
 # 於 Recovery 選擇 Apply update -> Apply from ADB：
-adb sideload sukisu-nova-davinci-susfs-<date>-<sha>.zip
+adb sideload minato-k20-davinci-susfs-<date>-<sha>.zip
 ```
 亦可使用 Root 權限之 **Kernel Flasher / Franco Kernel Manager / Horizon Kernel Flasher** 直接刷入 AnyKernel3 `.zip` 後重開機。
 
