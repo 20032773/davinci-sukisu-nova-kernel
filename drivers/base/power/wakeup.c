@@ -24,6 +24,7 @@
 #include <linux/irqdesc.h>
 
 #include "power.h"
+#include "boeffla_wl_blocker.h"
 
 #ifndef CONFIG_SUSPEND
 suspend_state_t pm_suspend_target_state;
@@ -582,13 +583,7 @@ static bool wakeup_source_should_block(struct wakeup_source *ws)
 	if (!ws || !ws->name)
 		return false;
 
-	if (!strcmp(ws->name, "qcom_rx_wakelock") ||
-	    !strcmp(ws->name, "wlan_pno_wl") ||
-	    !strcmp(ws->name, "wlan_extscan_wl") ||
-	    !strcmp(ws->name, "ipa_WS"))
-		return true;
-
-	return false;
+	return boeffla_wl_blocker_is_blocked(ws->name);
 }
 
 static void wakeup_source_activate(struct wakeup_source *ws)

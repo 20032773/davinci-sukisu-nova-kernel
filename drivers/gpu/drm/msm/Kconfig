@@ -208,3 +208,11 @@ config DRM_MSM_KCAL_CTRL
 	  (/sys/devices/platform/kcal_ctrl.0/). Adjusts the SDE DSPP PCC
 	  coefficients on every atomic color operation. Saturation/hue (HSIC)
 	  nodes are exposed but only PCC/RGB is wired on this tree.
+
+config KLAPSE
+	bool "Enable K-Lapse v5.0 dynamic RGB livedisplay & brightness scaling"
+	depends on DRM_MSM_KCAL_CTRL
+	default y
+	help
+	  Dynamic hardware RGB scaling by time of day or panel brightness
+	  via /sys/klapse/, backed by Qualcomm SDE KCAL PCC hardware matrix.

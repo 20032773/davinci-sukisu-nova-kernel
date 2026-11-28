@@ -21,6 +21,7 @@
 #include <soc/snd_event.h>
 #include "bolero-cdc.h"
 #include "internal.h"
+#include "bolero_sound_control.h"
 
 #define BOLERO_VERSION_1_0 0x0001
 #define BOLERO_VERSION_1_1 0x0002
@@ -937,6 +938,7 @@ static int bolero_probe(struct platform_device *pdev)
 	dev_set_drvdata(&pdev->dev, priv);
 	mutex_init(&priv->io_lock);
 	mutex_init(&priv->clk_lock);
+	bolero_sc_init(priv);
 
 	ret = of_property_read_u32(pdev->dev.of_node, "slew_rate_reg1",
 				   &slew_reg1);

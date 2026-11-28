@@ -19,6 +19,7 @@
 #include <linux/platform_device.h>
 #include <uapi/drm/msm_drm_pp.h>
 #include "sde_hw_kcal_ctrl.h"
+#include "klapse.h"
 
 static struct sde_hw_kcal kcal_lut_data = {
 	.enabled		= SDE_HW_KCAL_ENABLED,
@@ -127,9 +128,21 @@ static ssize_t store_kcal(struct device *dev,
 	pcc->green = max(kcal_g, kcal_lut_data.min_value);
 	pcc->blue  = max(kcal_b, kcal_lut_data.min_value);
 
+	klapse_notify_user_rgb(pcc->red, pcc->green, pcc->blue);
 	kcal_force_update();
 
 	return count;
+}
+
+void kcal_klapse_push_rgb(u32 r, u32 g, u32 b)
+{
+	struct sde_hw_kcal_pcc *pcc = &kcal_lut_data.pcc;
+
+	pcc->red   = max(r, kcal_lut_data.min_value);
+	pcc->green = max(g, kcal_lut_data.min_value);
+	pcc->blue  = max(b, kcal_lut_data.min_value);
+
+	kcal_force_update();
 }
 
 create_one_rw_node(kcal);

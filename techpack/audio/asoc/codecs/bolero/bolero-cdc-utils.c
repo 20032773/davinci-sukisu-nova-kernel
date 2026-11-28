@@ -14,6 +14,7 @@
 #include <linux/regmap.h>
 #include "bolero-cdc.h"
 #include "internal.h"
+#include "bolero_sound_control.h"
 
 #define REG_BYTES 2
 #define VAL_BYTES 1
@@ -137,16 +138,20 @@ static int regmap_bus_gather_write(void *context,
 	}
 	mutex_lock(&priv->io_lock);
 	for (i = 0; i < val_size; i++) {
-		__reg = (reg_p[0] + i * 4) - macro_id_base_offset[macro_id];
-		ret = priv->write_dev(priv, macro_id, __reg, ((u8 *)val)[i]);
+		u16 full_reg = reg_p[0] + i * 4;
+		u8 write_val = bolero_sc_filter_write(priv, full_reg,
+						      ((u8 *)val)[i]);
+
+		__reg = full_reg - macro_id_base_offset[macro_id];
+		ret = priv->write_dev(priv, macro_id, __reg, write_val);
 		if (ret < 0) {
 			dev_err_ratelimited(dev,
 			"%s: Codec write failed (%d), reg:0x%x, size:%zd\n",
-			__func__, ret, reg_p[0] + i * 4, val_size);
+			__func__, ret, full_reg, val_size);
 			break;
 		}
-		dev_dbg(dev, "Write %02x to reg 0x%x\n", ((u8 *)val)[i],
-			reg_p[0] + i * 4);
+		dev_dbg(dev, "Write %02x to reg 0x%x\n", write_val,
+			full_reg);
 	}
 	mutex_unlock(&priv->io_lock);
 	return ret;

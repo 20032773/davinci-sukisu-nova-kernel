@@ -111,6 +111,16 @@ static int check_symbol_range(const char *sym, unsigned long long addr,
 	return 1;
 }
 
+static void cleanup_symbol_name(char *s)
+{
+	char *p;
+
+	/* Strip Clang LTO/ThinLTO promoted static suffix (.llvm.<hash>) */
+	p = strstr(s, ".llvm.");
+	if (p)
+		*p = '\0';
+}
+
 static int read_symbol(FILE *in, struct sym_entry *s)
 {
 	char str[500];
@@ -123,6 +133,7 @@ static int read_symbol(FILE *in, struct sym_entry *s)
 			fprintf(stderr, "Read error or end of file.\n");
 		return -1;
 	}
+	cleanup_symbol_name(str);
 	if (strlen(str) > KSYM_NAME_LEN) {
 		fprintf(stderr, "Symbol %s too long for kallsyms (%zu vs %d).\n"
 				"Please increase KSYM_NAME_LEN both in kernel and kallsyms.c\n",

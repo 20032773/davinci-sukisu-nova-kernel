@@ -35,6 +35,7 @@
 #include <linux/platform_device.h>
 #include <linux/input.h>
 #include <linux/interrupt.h>
+#include <linux/cpumask.h>
 #include <linux/completion.h>
 #include <linux/debugfs.h>
 #include <linux/of_irq.h>

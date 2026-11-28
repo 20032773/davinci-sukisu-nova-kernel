@@ -23,6 +23,7 @@
 #include "dsi_panel.h"
 #include "dsi_ctrl_hw.h"
 #include "dsi_parser.h"
+#include "klapse.h"
 
 #ifdef CONFIG_TOUCHSCREEN_TDDI_DBCLK
 #include <linux/double_click.h>
@@ -866,6 +867,9 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 		pr_err("Backlight type(%d) not supported\n", bl->type);
 		rc = -ENOTSUPP;
 	}
+
+	if (!rc)
+		klapse_pulse_backlight(bl_lvl);
 
 	return rc;
 }

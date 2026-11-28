@@ -930,10 +930,14 @@ int goodix_ts_irq_setup(struct goodix_ts_core *core_data)
 			ts_bdata->irq_flags | IRQF_ONESHOT,
 			GOODIX_CORE_DRIVER_NAME,
 			core_data);
-	if (r < 0)
+	if (r < 0) {
 		ts_err("Failed to requeset threaded irq:%d", r);
-	else
+	} else {
 		atomic_set(&core_data->irq_enabled, 1);
+		/* Steer touchscreen IRQ off busy CPU0 onto dedicated Silver CPU2 */
+		if (cpu_online(2))
+			irq_set_affinity_hint(core_data->irq, cpumask_of(2));
+	}
 	return r;
 }
 

@@ -43,6 +43,8 @@
 #include <linux/of_address.h>
 #include <linux/kthread.h>
 #include <linux/workqueue.h>
+#include <linux/interrupt.h>
+#include <linux/cpumask.h>
 #include <uapi/linux/sched/types.h>
 #include <drm/drm_of.h>
 #include <soc/qcom/boot_stats.h>
@@ -888,6 +890,9 @@ static int msm_drm_init(struct device *dev, struct drm_driver *drv)
 			dev_err(dev, "failed to install IRQ handler\n");
 			goto fail;
 		}
+		/* Steer display VSync/commit IRQ off busy CPU0 onto Silver CPU1 */
+		if (ddev->irq > 0 && cpu_online(1))
+			irq_set_affinity_hint(ddev->irq, cpumask_of(1));
 	}
 
 	ret = drm_dev_register(ddev, 0);
