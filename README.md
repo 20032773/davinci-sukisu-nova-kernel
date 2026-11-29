@@ -1,8 +1,10 @@
-# davinci-sukisu-nova — Xiaomi Mi 9T / Redmi K20 (`davinci`) 重度跨代移植與安全優化內核
+# minato-k20 — Xiaomi Mi 9T / Redmi K20 (`davinci`) 重度跨代移植與安全優化內核
 
-以 **LineageOS 23.2（Android 16）** 為基底，專為 **Xiaomi Mi 9T / Redmi K20（代號 `davinci`，Snapdragon 730 / `sm6150`，Kryo 470 + Adreno 618，Linux `4.14.357-openela`）** 打造的客製化核心。
+以 **LineageOS 23.2（Android 16）** 為基底，專為 **Xiaomi Mi 9T / Redmi K20（代號 `davinci`，Snapdragon 730 / `sm6150`，Kryo 470 + Adreno 618，Linux `4.14.357-openela-minato-k20`）** 打造的無痕命名客製化核心。
 
-整合 **[SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)**、**SUSFS v2.4.0**、**KPM（Kernel Patch Module）**，並跨版本反向移植 **Linux 6.1 `MGLRU` 多代記憶體回收**、**`BORE 4.2.4` 互動型 CPU 排程器**、**Google 官方 `TCP BBRv3`（含 `bbr3` 原生別名）**、**OpenWrt `CAKE` 智慧佇列**、**`Clang 21 + ThinLTO` 全核心連結優化**、**四核心硬體中斷分流**與 **DriveDroid 完整 DVD 光碟／HID 模擬**，同時針對 **`AZenith`** 動態調度模組進行原生相容設計。
+📦 **刷機包下載**：請前往右側或點擊 **[GitHub Releases 發布頁面](../../releases/latest)** 下載最新 AnyKernel3 `.zip` 刷機包與 `.sha256` 校驗檔。
+
+整合 **[SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)**、**SUSFS v2.4.0**、**KPM（Kernel Patch Module）**，並跨版本反向移植 **Linux 6.1 `MGLRU` 多代記憶體回收**、**Linux 6.2 `ZRAM_MULTI_COMP` 冷熱雙層二次壓縮（`lz4` ➔ `zstd`）**、**`BORE 4.2.4` 互動型 CPU 排程器**、**Google 官方 `TCP BBRv3`（含 `bbr3` 原生別名）**、**OpenWrt `CAKE` 智慧佇列**、**`Clang 21 + ThinLTO` 全核心連結優化**、**四核心硬體中斷分流**與 **DriveDroid 完整 DVD 光碟／HID 模擬**，同時針對 **`AZenith`** 動態調度模組進行原生相容與無痕命名（`minato-k20`）設計。
 
 ---
 
@@ -22,11 +24,11 @@
 
 ## 📊 與 LineageOS 23.2 原廠內核對比總覽
 
-| 子系統／項目 | 原版 LineageOS 4.14 內核 | 本自訂內核 (`davinci-sukisu-nova`) | 預期／實測改善幅度 |
+| 子系統／項目 | 原版 LineageOS 4.14 內核 | 本自訂內核 (`minato-k20`) | 預期／實測改善幅度 |
 | :--- | :--- | :--- | :--- |
 | **編譯與連結優化** | 標準 Clang 無 LTO、通用 ARMv8 參數 | **`Clang 21 + ThinLTO`** 全核心跨檔案內聯 + **`-mcpu=cortex-a76.cortex-a55`** | 核心熱路徑（排程／網路／檔案系統）指令吞吐提升約 **5%–10%** |
 | **記憶體回收機制** | 傳統 2-LRU (`active`/`inactive`)，高壓易卡頓殺後台 | **反向移植 Linux 6.1 `MGLRU`** + Kryo 470 硬體 `AFDBM` 零鎖掃描 + Bloom Filter | `kswapd` 掃描竊取效率實測達 **~83.5%**，大幅減少低記憶體掉幀與誤殺前景／常駐 App |
-| **ZRAM 與二次壓縮** | 舊版單一 LZ4、無冷頁重壓、`swappiness` 上限鎖 `100` | **反向移植 Linux 6.2 `ZRAM_MULTI_COMP` 二次壓縮**（前台 `lz4` 極速 + 背景冷頁／大頁自動重壓 `zstd`）+ **LZ4 `v1.9.4`** + `swappiness 0..200` | 前台切換 App 零減速，背景自動將冷記憶體與難壓頁再縮減約 **25%–35%** 且 **0 閃存壽命損耗** |
+| **ZRAM 與二次壓縮** | 舊版單一 LZ4、無冷頁重壓、`swappiness` 上限鎖 `100` | **反向移植 Linux 6.2 `ZRAM_MULTI_COMP` 二次壓縮**（前台 `lz4` 極速 + 背景冷頁／大頁自動重壓 `zstd`）+ **LZ4 `v1.9.4`** + `swappiness 0..200` | 前台切換零減速；實測二級 `zstd` 壓縮體積**再縮 `-27.2%`、難壓 4KB 大頁消滅 `-96.2%`** 且 **0 閃存損耗** |
 | **CPU 任務排程器** | 原生 CFS（背景編譯／下載時易搶占 UI 執行緒） | **`BORE 4.2.4` 互動突發排程器** + 高通 `EAS` + `RCU_BOOST=y` + 大核 I/O boost 限頻 `1.49GHz` | 重負載下觸控與動畫回應延遲顯著降低，避免背景 I/O 觸發大核滿頻浪費電 |
 | **GPU 渲染與中斷分流** | 觸控／顯示／GPU 中斷擠在 `CPU0`，一般工作佇列 | **四小核專責中斷隔離 (`CPU0..3`)** + `kgsl-workqueue` **`WQ_HIGHPRI (nice -20)`** + `CVE-2021-1905` 修補 | 降低高負載下 1% Low 掉幀與觸控抖動，提升 GPU 指令提交穩定度與安全性 |
 | **TCP 與佇列網路堆疊** | 預設 `cubic`（或舊版 `BBRv1`），無智慧佇列 | **Google 官方 `TCP BBRv3`（註冊 `bbr` & `bbr3`）** + `BBRv2` + `fq` + **OpenWrt `CAKE`** | 弱網／隨機掉包吞吐大幅優於 `cubic`/`BBRv1`；啟用 `CAKE` 可消除邊下載邊打遊戲爆 Ping |

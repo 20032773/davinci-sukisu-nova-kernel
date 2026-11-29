@@ -164,7 +164,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="sukisu-nova-${{ steps.pack.outputs.variant }}-${{ github.run_number }}-${{ steps.pack.outputs.short_sha }}"
+          TAG="minato-k20-${{ steps.pack.outputs.variant }}-${{ github.run_number }}-${{ steps.pack.outputs.short_sha }}"
           cat > notes.md <<EOF
           Kernel: \`${{ steps.pack.outputs.release }}\`
           Source commit: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
