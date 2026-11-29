@@ -18,12 +18,14 @@
 #include <linux/mm.h>
 #include <linux/module.h>
 #include <linux/net.h>
+#include <linux/sizes.h>
 #include <linux/vmalloc.h>
 #include <linux/zstd.h>
 #include <crypto/internal/scompress.h>
 
 
 #define ZSTD_DEF_LEVEL	3
+#define ZSTD_MAX_WINDOW	SZ_64K
 
 struct zstd_ctx {
 	ZSTD_CCtx *cctx;
@@ -32,15 +34,16 @@ struct zstd_ctx {
 	void *dwksp;
 };
 
-static ZSTD_parameters zstd_params(void)
+static ZSTD_parameters zstd_params(unsigned int src_len)
 {
-	return ZSTD_getParams(ZSTD_DEF_LEVEL, 0, 0);
+	return ZSTD_getParams(ZSTD_DEF_LEVEL,
+			      min_t(unsigned int, src_len, ZSTD_MAX_WINDOW), 0);
 }
 
 static int zstd_comp_init(struct zstd_ctx *ctx)
 {
 	int ret = 0;
-	const ZSTD_parameters params = zstd_params();
+	const ZSTD_parameters params = zstd_params(ZSTD_MAX_WINDOW);
 	const size_t wksp_size = ZSTD_CCtxWorkspaceBound(params.cParams);
 
 	ctx->cwksp = vzalloc(wksp_size);
@@ -160,7 +163,7 @@ static int __zstd_compress(const u8 *src, unsigned int slen,
 {
 	size_t out_len;
 	struct zstd_ctx *zctx = ctx;
-	const ZSTD_parameters params = zstd_params();
+	const ZSTD_parameters params = zstd_params(slen);
 
 	out_len = ZSTD_compressCCtx(zctx->cctx, dst, *dlen, src, slen, params);
 	if (ZSTD_isError(out_len))

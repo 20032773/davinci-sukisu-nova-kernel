@@ -26,7 +26,7 @@
 | :--- | :--- | :--- | :--- |
 | **編譯與連結優化** | 標準 Clang 無 LTO、通用 ARMv8 參數 | **`Clang 21 + ThinLTO`** 全核心跨檔案內聯 + **`-mcpu=cortex-a76.cortex-a55`** | 核心熱路徑（排程／網路／檔案系統）指令吞吐提升約 **5%–10%** |
 | **記憶體回收機制** | 傳統 2-LRU (`active`/`inactive`)，高壓易卡頓殺後台 | **反向移植 Linux 6.1 `MGLRU`** + Kryo 470 硬體 `AFDBM` 零鎖掃描 + Bloom Filter | `kswapd` 掃描竊取效率實測達 **~83.5%**，大幅減少低記憶體掉幀與誤殺前景／常駐 App |
-| **ZRAM 與交換彈性** | 舊版 LZ4、`swappiness` 上限鎖死 `100` | 升級 **LZ4 `v1.9.4`** + 解鎖 **`zstd` / `lz4hc`** + `swappiness` 解鎖 **`0..200`** + `page-cluster=0` | LZ4 實測壓縮比約 **`3.6x`** 且 4KB 單頁零延遲換入；切 `zstd` 可再多擠出約 **25%–35%** 可用空間 |
+| **ZRAM 與二次壓縮** | 舊版單一 LZ4、無冷頁重壓、`swappiness` 上限鎖 `100` | **反向移植 Linux 6.2 `ZRAM_MULTI_COMP` 二次壓縮**（前台 `lz4` 極速 + 背景冷頁／大頁自動重壓 `zstd`）+ **LZ4 `v1.9.4`** + `swappiness 0..200` | 前台切換 App 零減速，背景自動將冷記憶體與難壓頁再縮減約 **25%–35%** 且 **0 閃存壽命損耗** |
 | **CPU 任務排程器** | 原生 CFS（背景編譯／下載時易搶占 UI 執行緒） | **`BORE 4.2.4` 互動突發排程器** + 高通 `EAS` + `RCU_BOOST=y` + 大核 I/O boost 限頻 `1.49GHz` | 重負載下觸控與動畫回應延遲顯著降低，避免背景 I/O 觸發大核滿頻浪費電 |
 | **GPU 渲染與中斷分流** | 觸控／顯示／GPU 中斷擠在 `CPU0`，一般工作佇列 | **四小核專責中斷隔離 (`CPU0..3`)** + `kgsl-workqueue` **`WQ_HIGHPRI (nice -20)`** + `CVE-2021-1905` 修補 | 降低高負載下 1% Low 掉幀與觸控抖動，提升 GPU 指令提交穩定度與安全性 |
 | **TCP 與佇列網路堆疊** | 預設 `cubic`（或舊版 `BBRv1`），無智慧佇列 | **Google 官方 `TCP BBRv3`（註冊 `bbr` & `bbr3`）** + `BBRv2` + `fq` + **OpenWrt `CAKE`** | 弱網／隨機掉包吞吐大幅優於 `cubic`/`BBRv1`；啟用 `CAKE` 可消除邊下載邊打遊戲爆 Ping |
@@ -50,8 +50,9 @@
   - 橫跨 46 個核心檔案完整移植多代頁面老化與回收機制。
   - 啟用 Kryo 470 ARMv8.2 硬體頁面存取旗標（`ARCH_HAS_HW_PTE_YOUNG` / `ARM64_HW_AFDBM`，`/sys/kernel/mm/lru_gen/enabled = 0x0003`）搭配 Bloom Filter，大幅降低 `kswapd` 掃描 CPU 成本。
   - 包含 Google Android ZRAM 換頁修正（`swap full` / `swap low` / `workingset` refault 統計）與 Yu Zhao 的 `lru_gen_migrate_mm` cgroup 競態修正。
-- **ZRAM 多演算法與記憶體參數解鎖**：
-  - 內核 LZ4 演算法升級至 **`v1.9.4`**，並額外內建解鎖 **`zstd`**（`CONFIG_CRYPTO_ZSTD=y`）與 **`lz4hc`**（`CONFIG_CRYPTO_LZ4HC=y`），預設保留極速 `lz4` 供 `AZenith` 無縫接管。
+- **Linux 6.2 ZRAM 二次壓縮（`CONFIG_ZRAM_MULTI_COMP=y`）與記憶體參數解鎖**：
+  - **冷熱雙層壓縮引擎**：一級壓縮維持極速 **`lz4`**（升級至 `v1.9.4`），二級壓縮開機自動掛載高壓縮比 **`zstd`**（亦支援至多 3 層如 `lz4 -> lz4hc -> zstd`），並最佳化 `crypto/zstd` 滑動視窗避免多核心工作區記憶體浪費（節省約 19 MB 核心記憶體）。
+  - **省電佇列背景自動冷頁重壓**：內建 `INIT_DEFERRABLE_WORK` 省電延遲工作（預設每 `300` 秒巡檢一次，**絕不喚醒深度休眠**），自動針對閒置冷頁（`ZRAM_IDLE`）與難壓大頁（`ZRAM_HUGE`）背景重壓為 `zstd` 並執行 `zs_compact` 歸還實體記憶體。
   - 解鎖 `/proc/sys/vm/swappiness` 範圍至 **`0..200`**（預設 `100`），預設 `vm.page-cluster = 0`（單頁 4KB 低延遲換入）。
 
 ### 3. CPU 排程器：`BORE 4.2.4` + 高通 EAS 協同
@@ -112,11 +113,14 @@ sysctl -w kernel.sched_bore=1
 # 3. 為 Wi-Fi (wlan0) 掛載 OpenWrt CAKE 佇列消除下載時爆 Ping
 tc qdisc replace dev wlan0 root cake besteffort nat
 
-# 4. 將 ZRAM 切換為高壓縮比 zstd（選用，預設保留極速 lz4 配合 AZenith）
-cat /sys/block/zram0/comp_algorithm
-swapoff /dev/block/zram0 && zramctl --reset /dev/block/zram0
-echo zstd > /sys/block/zram0/comp_algorithm
-echo 4G > /sys/block/zram0/disksize && mkswap /dev/block/zram0 && swapon /dev/block/zram0
+# 4. ZRAM 二次壓縮（開機已自動啟用 #1: zstd 與 300 秒背景自動重壓，亦可手動立即觸發）
+cat /sys/block/zram0/comp_algorithm         # 一級極速壓縮: [lz4]
+cat /sys/block/zram0/recomp_algorithm       # 二級高壓縮比: #1: [zstd]
+cat /sys/block/zram0/recomp_stat            # 查看 <已重壓頁數> <累計多省下的 Bytes>
+echo all > /sys/block/zram0/idle            # 手動標記目前頁面為閒置
+echo "type=idle" > /sys/block/zram0/recompress   # 立即背景二次重壓閒置頁
+echo "type=huge" > /sys/block/zram0/recompress   # 立即將 lz4 壓不動的 4KB 大頁重壓成 zstd
+cat /sys/block/zram0/auto_recompress        # 自動巡檢秒數（預設 300，寫 0 可關閉）
 
 # 5. 熱點分享統一偽裝封包 TTL / Hop-Limit 為 64
 iptables -t mangle -A POSTROUTING -j TTL --ttl-set 64

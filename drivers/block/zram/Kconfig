@@ -39,3 +39,13 @@ config ZRAM_MEMORY_TRACKING
 	  /sys/kernel/debug/zram/zramX/block_state.
 
 	  See Documentation/blockdev/zram.txt for more information.
+
+config ZRAM_MULTI_COMP
+	bool "Enable multiple compression streams for zram"
+	depends on ZRAM
+	default n
+	help
+	  This will enable multi-compressor streams, so that ZRAM can
+	  re-compress pages using a potentially slower, but more effective
+	  compression algorithm. Note, that idle page recompression
+	  works using ZRAM_IDLE page flags even without ZRAM_MEMORY_TRACKING.
