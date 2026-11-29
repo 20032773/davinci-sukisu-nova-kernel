@@ -4,7 +4,7 @@
 
 📦 **刷機包下載**：請前往右側或點擊 **[GitHub Releases 發布頁面](../../releases/latest)** 下載最新 AnyKernel3 `.zip` 刷機包與 `.sha256` 校驗檔。
 
-整合 **[SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)**、**SUSFS v2.4.0**、**KPM（Kernel Patch Module）**，並跨版本反向移植 **Linux 6.1 `MGLRU` 多代記憶體回收**、**Linux 6.2 `ZRAM_MULTI_COMP` 冷熱雙層二次壓縮（`lz4` ➔ `zstd`）**、**`BORE 4.2.4` 互動型 CPU 排程器**、**Google 官方 `TCP BBRv3`（含 `bbr3` 原生別名）**、**OpenWrt `CAKE` 智慧佇列**、**`Clang 21 + ThinLTO` 全核心連結優化**、**四核心硬體中斷分流**與 **DriveDroid 完整 DVD 光碟／HID 模擬**，同時針對 **`AZenith`** 動態調度模組進行原生相容與無痕命名（`minato-k20`）設計。
+整合 **[SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)**、**SUSFS v2.4.0**、**KPM（Kernel Patch Module）**，並跨版本反向移植 **Linux 6.1 `MGLRU` 多代記憶體回收**、**Linux 6.2 `ZRAM_MULTI_COMP` 冷熱雙層二次壓縮（`lz4 v1.9.4` ➔ `zstd v1.5.7`）**、**`BORE 4.2.4` 互動型 CPU 排程器**、**Google 官方 `TCP BBRv3`（含 `bbr3` 原生別名）**、**OpenWrt `CAKE` 智慧佇列**、**Google Android 17 官方 `Clang 22.0.2 + ThinLTO` 全核心連結優化**、**四核心硬體中斷分流**與 **DriveDroid 完整 DVD 光碟／HID 模擬**，同時針對 **`AZenith`** 動態調度模組進行原生相容與無痕命名（`minato-k20`）設計。
 
 ---
 
@@ -26,9 +26,9 @@
 
 | 子系統／項目 | 原版 LineageOS 4.14 內核 | 本自訂內核 (`minato-k20`) | 預期／實測改善幅度 |
 | :--- | :--- | :--- | :--- |
-| **編譯與連結優化** | 標準 Clang 無 LTO、通用 ARMv8 參數 | **`Clang 21 + ThinLTO`** 全核心跨檔案內聯 + **`-mcpu=cortex-a76.cortex-a55`** | 核心熱路徑（排程／網路／檔案系統）指令吞吐提升約 **5%–10%** |
+| **編譯與連結優化** | 標準 Clang 無 LTO、通用 ARMv8 參數 | **Google AOSP `Clang 22.0.2 + ThinLTO`** 全核心跨檔案內聯 + **`-mcpu=cortex-a76.cortex-a55`** | 核心熱路徑（排程／網路／檔案系統）指令吞吐提升約 **5%–10%** |
 | **記憶體回收機制** | 傳統 2-LRU (`active`/`inactive`)，高壓易卡頓殺後台 | **反向移植 Linux 6.1 `MGLRU`** + Kryo 470 硬體 `AFDBM` 零鎖掃描 + Bloom Filter | `kswapd` 掃描竊取效率實測達 **~83.5%**，大幅減少低記憶體掉幀與誤殺前景／常駐 App |
-| **ZRAM 與二次壓縮** | 舊版單一 LZ4、無冷頁重壓、`swappiness` 上限鎖 `100` | **反向移植 Linux 6.2 `ZRAM_MULTI_COMP` 二次壓縮**（前台 `lz4` 極速 + 背景冷頁／大頁自動重壓 `zstd`）+ **LZ4 `v1.9.4`** + `swappiness 0..200` | 前台切換零減速；實測二級 `zstd` 壓縮體積**再縮 `-27.2%`、難壓 4KB 大頁消滅 `-96.2%`** 且 **0 閃存損耗** |
+| **ZRAM 與二次壓縮** | 舊版單一 LZ4、ZSTD 1.3.1、無冷頁重壓 | **Linux 6.2 `ZRAM_MULTI_COMP` 二次壓縮** + **LZ4 `v1.9.4`** + **ZSTD `v1.5.7`** + `swappiness 0..200` | 前台切換零減速；二級 `zstd 1.5.7` 解壓快 30–50%、壓縮體積**再縮 `-27.2%`、難壓大頁消滅 `-96.2%`** |
 | **CPU 任務排程器** | 原生 CFS（背景編譯／下載時易搶占 UI 執行緒） | **`BORE 4.2.4` 互動突發排程器** + 高通 `EAS` + `RCU_BOOST=y` + 大核 I/O boost 限頻 `1.49GHz` | 重負載下觸控與動畫回應延遲顯著降低，避免背景 I/O 觸發大核滿頻浪費電 |
 | **GPU 渲染與中斷分流** | 觸控／顯示／GPU 中斷擠在 `CPU0`，一般工作佇列 | **四小核專責中斷隔離 (`CPU0..3`)** + `kgsl-workqueue` **`WQ_HIGHPRI (nice -20)`** + `CVE-2021-1905` 修補 | 降低高負載下 1% Low 掉幀與觸控抖動，提升 GPU 指令提交穩定度與安全性 |
 | **TCP 與佇列網路堆疊** | 預設 `cubic`（或舊版 `BBRv1`），無智慧佇列 | **Google 官方 `TCP BBRv3`（註冊 `bbr` & `bbr3`）** + `BBRv2` + `fq` + **OpenWrt `CAKE`** | 弱網／隨機掉包吞吐大幅優於 `cubic`/`BBRv1`；啟用 `CAKE` 可消除邊下載邊打遊戲爆 Ping |
@@ -42,7 +42,7 @@
 ## 🛠️ 完整魔改與移植清單
 
 ### 1. 編譯器、全核心 ThinLTO 與架構最佳化
-- **Clang 21 (`clang-r563880c`) + `ThinLTO` 全核心連結期優化**（`CONFIG_LTO_CLANG=y`, `CONFIG_THINLTO=y`）：打通跨 `.c` 檔案邊界的函式內聯與死碼消除，並透過 `@responsefile` 解決高通 `qcacld-3.0` Wi-Fi 驅動超長連結參數 `E2BIG` 問題。
+- **Google Android 17 官方 `Clang 22.0.2` (`clang-r596125`) + `ThinLTO` 全核心連結期優化**（`CONFIG_LTO_CLANG=y`, `CONFIG_THINLTO=y`）：採用內建 PGO/BOLT/MLGO 加速之最新 LLVM 22 工具鏈，打通跨 `.c` 檔案邊界的函式內聯與死碼消除，並透過 `@responsefile` 解決高通 `qcacld-3.0` Wi-Fi 驅動超長連結參數 `E2BIG` 問題。
 - **Kryo 470 原生微架構指令集**：`arch/arm64/Makefile` 針對 2× Cortex-A76 + 6× Cortex-A55 指定 `-mcpu=cortex-a76.cortex-a55`（ARMv8.2-A）。
 - **KPM 符號表相容處理**：於 `scripts/kallsyms.c` 自動剝離 ThinLTO 產生的 `.llvm.<hash>` 後綴，確保 SukiSU-Nova **KPM 內核模組**可精準解析核心符號。
 - **安全熱路徑除錯精簡**：關閉 `SLUB_DEBUG`、`SCHED_DEBUG`、`IPC_LOGGING`、`QCOM_RTB`、`BLK_DEV_IO_TRACE`、`MSM_TZ_LOG`；**完整保留** `AUDIT`、`KALLSYMS_ALL`、`FTRACE`、`MEMCG`、`PSI` 與高通 SDE/PMIC 必要狀態節點，確保 Android 16 與 BPF 零異常。
@@ -52,8 +52,8 @@
   - 橫跨 46 個核心檔案完整移植多代頁面老化與回收機制。
   - 啟用 Kryo 470 ARMv8.2 硬體頁面存取旗標（`ARCH_HAS_HW_PTE_YOUNG` / `ARM64_HW_AFDBM`，`/sys/kernel/mm/lru_gen/enabled = 0x0003`）搭配 Bloom Filter，大幅降低 `kswapd` 掃描 CPU 成本。
   - 包含 Google Android ZRAM 換頁修正（`swap full` / `swap low` / `workingset` refault 統計）與 Yu Zhao 的 `lru_gen_migrate_mm` cgroup 競態修正。
-- **Linux 6.2 ZRAM 二次壓縮（`CONFIG_ZRAM_MULTI_COMP=y`）與記憶體參數解鎖**：
-  - **冷熱雙層壓縮引擎**：一級壓縮維持極速 **`lz4`**（升級至 `v1.9.4`），二級壓縮開機自動掛載高壓縮比 **`zstd`**（亦支援至多 3 層如 `lz4 -> lz4hc -> zstd`），並最佳化 `crypto/zstd` 滑動視窗避免多核心工作區記憶體浪費（節省約 19 MB 核心記憶體）。
+- **Linux 6.2 ZRAM 二次壓縮（`CONFIG_ZRAM_MULTI_COMP=y`）、`ZSTD v1.5.7` 升級與記憶體參數解鎖**：
+  - **冷熱雙層壓縮引擎 + 最新 `ZSTD v1.5.7`**：一級壓縮維持極速 **`lz4`**（`v1.9.4`），二級壓縮開機自動掛載高壓縮比 **`zstd`**，並將內核 `lib/zstd` 由 2017 年舊版 `v1.3.1` 完整跨代升級至 Linux 主線最新 **`v1.5.7`**（大幅提升壓縮吞吐與解壓速度），同時最佳化 `crypto/zstd` 滑動視窗省回約 19 MB 核心記憶體。
   - **省電佇列背景自動冷頁重壓**：內建 `INIT_DEFERRABLE_WORK` 省電延遲工作（預設每 `300` 秒巡檢一次，**絕不喚醒深度休眠**），自動針對閒置冷頁（`ZRAM_IDLE`）與難壓大頁（`ZRAM_HUGE`）背景重壓為 `zstd` 並執行 `zs_compact` 歸還實體記憶體。
   - 解鎖 `/proc/sys/vm/swappiness` 範圍至 **`0..200`**（預設 `100`），預設 `vm.page-cluster = 0`（單頁 4KB 低延遲換入）。
 

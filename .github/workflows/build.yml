@@ -24,9 +24,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Same clang as LineageOS 23.2 (build/soong ClangDefaultVersion)
-  CLANG_VERSION: clang-r563880c
-  CLANG_URL: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android16-qpr2-release/clang-r563880c.tar.gz
+  # Official Google AOSP Android 17 release Clang 22.0.2 (+pgo, +bolt, +lto, +mlgo)
+  CLANG_VERSION: clang-r596125
+  CLANG_URL: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android17-release/clang-r596125.tar.gz
   MKDTBOIMG_URL: https://android.googlesource.com/platform/system/libufdt/+/refs/heads/main/utils/src/mkdtboimg.py?format=TEXT
   ANYKERNEL3_REPO: https://github.com/osm0sis/AnyKernel3
   CCACHE_DIR: ${{ github.workspace }}/.ccache
