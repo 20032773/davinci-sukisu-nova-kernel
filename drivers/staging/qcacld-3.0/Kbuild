@@ -2300,8 +2300,8 @@ ccflags-y += $(INCS)
 
 cppflags-y +=	-DANI_OS_TYPE_ANDROID=6 \
 		-Wall \
-		$(call cc-disable-warning, enum-conversion) \
-		$(call cc-disable-warning, implicit-enum-enum-cast) \
+		-Wno-enum-conversion \
+		-Wno-implicit-enum-enum-cast \
 		-D__linux__
 
 cppflags-$(CONFIG_PTT_SOCK_SVC_ENABLE) += -DPTT_SOCK_SVC_ENABLE
