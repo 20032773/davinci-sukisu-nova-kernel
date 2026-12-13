@@ -57,3 +57,8 @@ msm_adreno-objs = $(msm_adreno-y)
 
 obj-$(CONFIG_QCOM_KGSL) += msm_kgsl_core.o
 obj-$(CONFIG_QCOM_KGSL) += msm_adreno.o
+
+CFLAGS_kgsl.o += -O3 -mno-global-merge
+CFLAGS_adreno.o += -O3 -mno-global-merge
+CFLAGS_adreno_drawctxt.o += -O3 -mno-global-merge
+CFLAGS_adreno_ringbuffer.o += -O3 -mno-global-merge

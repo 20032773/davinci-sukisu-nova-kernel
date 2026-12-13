@@ -39,6 +39,12 @@
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <asm/unaligned.h>
+#if defined(CONFIG_ARM64) && defined(CONFIG_KERNEL_MODE_NEON) && !defined(STATIC)
+#include <asm/neon.h>
+#include <asm/simd.h>
+asmlinkage int _lz4_decompress_asm(u8 **dst_ptr, u8 *dst_begin, u8 *dst_end,
+				   const u8 **src_ptr, const u8 *src_end, bool dip);
+#endif
 
 /*-*****************************
  *	Decompression functions
@@ -386,6 +392,35 @@ LZ4_decompress_generic(const char *const src, char *const dst, int srcSize,
 		if (unlikely(srcSize == 0)) {
 			return -1;
 		}
+
+#if defined(CONFIG_ARM64) && defined(CONFIG_KERNEL_MODE_NEON) && !defined(STATIC)
+		/*
+		 * Fast ARM64 NEON path for non-overlapping, whole-block ZRAM/kernel buffers.
+		 * Note: leaves >= 128 bytes tail for the safe C decoder so ASM never reads/writes past bounds.
+		 */
+		if (partialDecoding == decode_full_block && dict == noDict &&
+		    outputSize > 128 && srcSize > 128 &&
+		    lowPrefix == (const BYTE *)dst &&
+		    ((uintptr_t)ip >= (uintptr_t)oend || (uintptr_t)op >= (uintptr_t)iend) &&
+		    may_use_simd()) {
+			u8 *dst_ptr = op;
+			const u8 *src_ptr = ip;
+			int asm_ret;
+
+			kernel_neon_begin();
+			asm_ret = _lz4_decompress_asm(&dst_ptr, op, oend - 128,
+						      &src_ptr, iend - 128, false);
+			kernel_neon_end();
+			if (unlikely(asm_ret))
+				return -1;
+			ip = src_ptr;
+			op = dst_ptr;
+			if (unlikely(ip == iend))
+				return (int)(((char *)op) - dst);
+			if (unlikely(ip > iend || op > oend))
+				return -1;
+		}
+#endif
 
 		/* LZ4_FAST_DEC_LOOP:
      * designed for modern OoO performance cpus,

@@ -35,3 +35,6 @@ obj-$(CONFIG_HWBM) += hwbm.o
 obj-$(CONFIG_NET_DEVLINK) += devlink.o
 obj-$(CONFIG_GRO_CELLS) += gro_cells.o
 obj-$(CONFIG_BPF_SYSCALL) += bpf_sk_storage.o
+
+CFLAGS_dev.o += -O3 -mno-global-merge
+CFLAGS_skbuff.o += -O3 -mno-global-merge

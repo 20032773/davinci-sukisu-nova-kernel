@@ -15,6 +15,7 @@
 #include <linux/slab.h>
 #include <linux/xattr.h>
 #include <linux/posix_acl.h>
+#include <linux/ctype.h>
 
 static bool fuse_use_readdirplus(struct inode *dir, struct dir_context *ctx)
 {
@@ -400,6 +401,69 @@ int fuse_lookup_name(struct super_block *sb, u64 nodeid, const struct qstr *name
 	return err;
 }
 
+/* Block Android/data, obb, media probing via Unicode default-ignorable characters */
+static bool fuse_minato_ignorable(u32 c)
+{
+	return c == 0x00ad || c == 0x034f || c == 0x061c ||
+	       (c >= 0x115f && c <= 0x1160) || (c >= 0x17b4 && c <= 0x17b5) ||
+	       (c >= 0x180b && c <= 0x180f) || (c >= 0x200b && c <= 0x200f) ||
+	       (c >= 0x202a && c <= 0x202e) || (c >= 0x2060 && c <= 0x206f) ||
+	       c == 0x3164 || (c >= 0xfe00 && c <= 0xfe0f) || c == 0xfeff ||
+	       c == 0xffa0 || (c >= 0xfff0 && c <= 0xfff8) ||
+	       (c >= 0x1bca0 && c <= 0x1bca3) || (c >= 0x1d173 && c <= 0x1d17a) ||
+	       (c >= 0xe0000 && c <= 0xe0fff);
+}
+
+static bool fuse_minato_disguised_name(const struct qstr *name)
+{
+	static const char * const guarded[] = { "android", "data", "obb", "media" };
+	char buf[8];
+	unsigned int i = 0, n = 0, k, l;
+	bool ignorable = false;
+	u32 c;
+
+	while (i < name->len) {
+		u8 b = name->name[i];
+
+		if (b < 0x80) {
+			if (n == sizeof(buf))
+				return false;
+			buf[n++] = tolower(b);
+			i++;
+			continue;
+		}
+		if ((b & 0xe0) == 0xc0) {
+			c = b & 0x1f;
+			l = 2;
+		} else if ((b & 0xf0) == 0xe0) {
+			c = b & 0x0f;
+			l = 3;
+		} else if ((b & 0xf8) == 0xf0) {
+			c = b & 0x07;
+			l = 4;
+		} else {
+			return false;
+		}
+		if (i + l > name->len)
+			return false;
+		for (k = 1; k < l; k++) {
+			if ((name->name[i + k] & 0xc0) != 0x80)
+				return false;
+			c = (c << 6) | (name->name[i + k] & 0x3f);
+		}
+		if (!fuse_minato_ignorable(c))
+			return false;
+		ignorable = true;
+		i += l;
+	}
+	if (!ignorable)
+		return false;
+	for (k = 0; k < ARRAY_SIZE(guarded); k++)
+		if (strlen(guarded[k]) == n && !memcmp(buf, guarded[k], n))
+			return true;
+	return false;
+}
+
 static struct dentry *fuse_lookup(struct inode *dir, struct dentry *entry,
 				  unsigned int flags)
 {
@@ -412,6 +476,9 @@ static struct dentry *fuse_lookup(struct inode *dir, struct dentry *entry,
 
 	if (fuse_is_bad(dir))
 		return ERR_PTR(-EIO);
+
+	if (fuse_minato_disguised_name(&entry->d_name))
+		return ERR_PTR(-ENOENT);
 
 	locked = fuse_lock_inode(dir);
 	err = fuse_lookup_name(dir->i_sb, get_node_id(dir), &entry->d_name,

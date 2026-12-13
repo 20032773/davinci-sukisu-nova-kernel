@@ -30,3 +30,6 @@ targets += flask.h av_permissions.h
 #   $(obj)/flask.h $(obj)/av_permissions.h &: scripts/selinux/...
 $(obj)/flask.h: scripts/selinux/genheaders/genheaders FORCE
 	$(call if_changed,flask)
+
+CFLAGS_avc.o += -O3 -mno-global-merge
+CFLAGS_hooks.o += -O3 -mno-global-merge

@@ -137,3 +137,10 @@ obj-$(CONFIG_CEPH_FS)		+= ceph/
 obj-$(CONFIG_PSTORE)		+= pstore/
 obj-$(CONFIG_EFIVAR_FS)		+= efivarfs/
 obj-$(CONFIG_EROFS_FS)		+= erofs/
+
+CFLAGS_dcache.o += -O3 -mno-global-merge
+CFLAGS_namei.o += -O3 -mno-global-merge
+CFLAGS_file.o += -O3 -mno-global-merge
+CFLAGS_seq_file.o += -O3 -mno-global-merge
+CFLAGS_file_table.o += -O3 -mno-global-merge
+CFLAGS_read_write.o += -O3 -mno-global-merge

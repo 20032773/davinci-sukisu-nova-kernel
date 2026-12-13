@@ -10,3 +10,8 @@ f2fs-$(CONFIG_F2FS_FS_POSIX_ACL) += acl.o
 f2fs-$(CONFIG_F2FS_IO_TRACE) += trace.o
 f2fs-$(CONFIG_FS_VERITY) += verity.o
 f2fs-$(CONFIG_F2FS_FS_COMPRESSION) += compress.o
+
+CFLAGS_data.o += -O3 -mno-global-merge
+CFLAGS_node.o += -O3 -mno-global-merge
+CFLAGS_file.o += -O3 -mno-global-merge
+CFLAGS_compress.o += -O3 -mno-global-merge

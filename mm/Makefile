@@ -105,3 +105,15 @@ obj-$(CONFIG_HARDENED_USERCOPY) += usercopy.o
 obj-$(CONFIG_PERCPU_STATS) += percpu-stats.o
 obj-$(CONFIG_HMM) += hmm.o
 obj-$(CONFIG_PROCESS_RECLAIM)	+= process_reclaim.o
+
+CFLAGS_slub.o += -O3 -mno-global-merge
+CFLAGS_page_alloc.o += -O3 -mno-global-merge
+CFLAGS_memory.o += -O3 -mno-global-merge
+CFLAGS_filemap.o += -O3 -mno-global-merge
+CFLAGS_memcontrol.o += -O3 -mno-global-merge
+CFLAGS_rmap.o += -O3 -mno-global-merge
+CFLAGS_vmscan.o += -O3 -mno-global-merge
+CFLAGS_vmstat.o += -O3 -mno-global-merge
+CFLAGS_swap.o += -O3 -mno-global-merge
+CFLAGS_vmalloc.o += -O3 -mno-global-merge
+CFLAGS_mprotect.o += -O3 -mno-global-merge
