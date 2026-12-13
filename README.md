@@ -4,7 +4,7 @@
 
 📦 **刷機包下載**：請前往右側或點擊 **[GitHub Releases 發布頁面](../../releases/latest)** 下載最新 AnyKernel3 `.zip` 刷機包與 `.sha256` 校驗檔。
 
-整合 **[SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)**、**SUSFS v2.4.0**、**KPM（Kernel Patch Module）**，並跨版本反向移植 **Linux 6.1 `MGLRU` 多代記憶體回收**、**Linux 6.2 `ZRAM_MULTI_COMP` 冷熱雙層二次壓縮（`lz4 v1.9.4` ➔ `zstd v1.5.7`）**、**`BORE 4.2.4` 互動型 CPU 排程器**、**Google 官方 `TCP BBRv3`（含 `bbr3` 原生別名）**、**OpenWrt `CAKE` 智慧佇列**、**Google Android 17 官方 `Clang 22.0.2 + ThinLTO` 全核心連結優化**、**四核心硬體中斷分流**與 **DriveDroid 完整 DVD 光碟／HID 模擬**，同時針對 **`AZenith`** 動態調度模組進行原生相容與無痕命名（`minato-k20`）設計。
+整合 **[SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)**、**SUSFS v2.4.0**、**KPM（Kernel Patch Module）**，並跨版本反向移植 **Linux 6.1 `MGLRU` 多代記憶體回收**、**Linux 6.2 `ZRAM_MULTI_COMP` 冷熱雙層二次壓縮（`lz4 v1.9.4` + ARM64 NEON `lz4armv8.S` ➔ `zstd v1.5.7`）**、**`BORE 4.2.4` 互動型 CPU 排程器**、**Google 官方 `TCP BBRv3`（含 `bbr3` 原生別名）**、**OpenWrt `CAKE` 智慧佇列**、**Google Android 17 官方 `Clang 22.0.2 + ThinLTO` 全核心連結＋熱路徑 `-O3` 優化**、**SELinux AVC 快取 8 倍擴容（`4096`）**、**FUSE 隱形字元防探測**、**四核心硬體中斷分流**與 **DriveDroid 完整 DVD 光碟／HID 模擬**，同時針對 **`AZenith`** 動態調度模組進行原生相容與無痕命名（`minato-k20`）設計。
 
 ---
 
@@ -26,16 +26,16 @@
 
 | 子系統／項目 | 原版 LineageOS 4.14 內核 | 本自訂內核 (`minato-k20`) | 預期／實測改善幅度 |
 | :--- | :--- | :--- | :--- |
-| **編譯與連結優化** | 標準 Clang 無 LTO、通用 ARMv8 參數 | **Google AOSP `Clang 22.0.2 + ThinLTO`** 全核心跨檔案內聯 + **`-mcpu=cortex-a76.cortex-a55`** | 核心熱路徑（排程／網路／檔案系統）指令吞吐提升約 **5%–10%** |
-| **記憶體回收機制** | 傳統 2-LRU (`active`/`inactive`)，高壓易卡頓殺後台 | **反向移植 Linux 6.1 `MGLRU`** + Kryo 470 硬體 `AFDBM` 零鎖掃描 + Bloom Filter | `kswapd` 掃描竊取效率實測達 **~83.5%**，大幅減少低記憶體掉幀與誤殺前景／常駐 App |
-| **ZRAM 與二次壓縮** | 舊版單一 LZ4、ZSTD 1.3.1、無冷頁重壓 | **Linux 6.2 `ZRAM_MULTI_COMP` 二次壓縮** + **LZ4 `v1.9.4`** + **ZSTD `v1.5.7`** + `swappiness 0..200` | 前台切換零減速；二級 `zstd 1.5.7` 解壓快 30–50%、壓縮體積**再縮 `-27.2%`、難壓大頁消滅 `-96.2%`** |
+| **編譯與連結優化** | 標準 Clang 無 LTO、通用 ARMv8 參數 | **Google AOSP `Clang 22.0.2 + ThinLTO`** + 熱路徑定向 **`-O3 -mno-global-merge`** + **`-mcpu=cortex-a76.cortex-a55`** + 清理非 Kryo 470 CPU Errata | 核心熱路徑（排程／記憶體／ZSTD／GPU／網路）指令吞吐與快取命中率更佳 |
+| **記憶體回收機制** | 傳統 2-LRU (`active`/`inactive`)，高壓易卡頓殺後台 | **反向移植 Linux 6.1 `MGLRU`** + Kryo 470 硬體 `AFDBM` 零鎖掃描 + Bloom Filter | `kswapd` 掃描竊取效率實測達 **~83.5%–85.2%**，大幅減少低記憶體掉幀與誤殺前景／常駐 App |
+| **ZRAM 與二次壓縮** | 舊版單一 LZ4、ZSTD 1.3.1、無冷頁重壓 | **Linux 6.2 `ZRAM_MULTI_COMP`** + **LZ4 `v1.9.4`（ARM64 NEON `lz4armv8.S` 彙編加速解壓）** + **ZSTD `v1.5.7`** + `swappiness 0..200` | 前台換頁解壓更迅速；二級 `zstd 1.5.7` 壓縮體積**再縮 `-27.2%`、難壓大頁消滅 `-96.2%`** |
 | **CPU 任務排程器** | 原生 CFS（背景編譯／下載時易搶占 UI 執行緒） | **`BORE 4.2.4` 互動突發排程器** + 高通 `EAS` + `RCU_BOOST=y` + 大核 I/O boost 限頻 `1.49GHz` | 重負載下觸控與動畫回應延遲顯著降低，避免背景 I/O 觸發大核滿頻浪費電 |
 | **GPU 渲染與中斷分流** | 觸控／顯示／GPU 中斷擠在 `CPU0`，一般工作佇列 | **四小核專責中斷隔離 (`CPU0..3`)** + `kgsl-workqueue` **`WQ_HIGHPRI (nice -20)`** + `CVE-2021-1905` 修補 | 降低高負載下 1% Low 掉幀與觸控抖動，提升 GPU 指令提交穩定度與安全性 |
 | **TCP 與佇列網路堆疊** | 預設 `cubic`（或舊版 `BBRv1`），無智慧佇列 | **Google 官方 `TCP BBRv3`（註冊 `bbr` & `bbr3`）** + `BBRv2` + `fq` + **OpenWrt `CAKE`** | 弱網／隨機掉包吞吐大幅優於 `cubic`/`BBRv1`；啟用 `CAKE` 可消除邊下載邊打遊戲爆 Ping |
-| **檔案系統與區塊層** | 無 F2FS 透明壓縮、預設開啟區塊 I/O 統計與熵池雜湊 | 啟用 **F2FS 原生透明壓縮 (`LZ4`/`ZSTD`/`LZO`)** + 移除 `IO_STAT`/`ADD_RANDOM` 鎖開銷 | 降低隨機讀寫 CPU 開銷，支援壓縮冷資料節省儲存空間 |
+| **檔案系統與區塊層** | 無 F2FS 透明壓縮、預設開啟區塊 I/O 統計與熵池雜湊 | **F2FS 原生透明壓縮** + 移除 `IO_STAT`/`ADD_RANDOM` 鎖開銷 + **`urgent GC 50ms` / `min_fsync=20` / `vfs_cache_pressure=50`** | 降低隨機讀寫 CPU 開銷與檔案系統卡頓，保留更多目錄快取節省儲存空間 |
 | **待機耗電控制** | 高通 Wi-Fi／IPA 喚醒鎖頻繁喚醒系統 | 內建 **Boeffla Wakelock Blocker `v1.1.0`** + 預設攔截 `qcom_rx`/`wlan_pno`/`ipa_WS` + 動態 `power_efficient` WQ | 改善連 Wi-Fi／行動網路時的夜間深度休眠（Deep Sleep）比例 |
 | **螢幕、音效與外接功能** | 僅基礎顯示、DriveDroid 卡 `2.2GB` 上限、無 TTL 改寫 | **K-Lapse `v5.0` + KCAL + 3 段 HBM** + **Bolero 音效增益 `v3.6`** + **DriveDroid `>4GB` DVD ISO / HID / 熱點 TTL** | 解鎖硬體級護眼調色、耳機／喇叭增益、大容量 Win11/Linux 光碟開機模擬與熱點防限速 |
-| **Root 與防檢測隱匿** | 無內建 Root，或舊版 `maps` 偽裝易造成 App 閃退 | **SukiSU-Nova (`builtin-old`) + KPM + SUSFS v2.4.0**（移除破壞性 `69_hide_stuff`，修復 `NativeCheck` 崩潰） | 兼顧深度 Root 隱藏、`kernel.tainted=0` 靜默日誌與 Android 16 ART/JIT 100% 穩定相容 |
+| **Root 與防檢測隱匿** | 無內建 Root，或舊版 `maps` 偽裝易造成 App 閃退 | **SukiSU-Nova + KPM + SUSFS v2.4.0** + **SELinux AVC 8 倍擴容（`4096`）** + **FUSE 隱形字元防探測** | 兼顧深度 Root 隱藏、Android 16 高頻權限檢查效能與阻擋 `Android/data` 隱形字元探測 |
 
 ---
 
@@ -43,7 +43,8 @@
 
 ### 1. 編譯器、全核心 ThinLTO 與架構最佳化
 - **Google Android 17 官方 `Clang 22.0.2` (`clang-r596125`) + `ThinLTO` 全核心連結期優化**（`CONFIG_LTO_CLANG=y`, `CONFIG_THINLTO=y`）：採用內建 PGO/BOLT/MLGO 加速之最新 LLVM 22 工具鏈，打通跨 `.c` 檔案邊界的函式內聯與死碼消除，並透過 `@responsefile` 解決高通 `qcacld-3.0` Wi-Fi 驅動超長連結參數 `E2BIG` 問題。
-- **Kryo 470 原生微架構指令集**：`arch/arm64/Makefile` 針對 2× Cortex-A76 + 6× Cortex-A55 指定 `-mcpu=cortex-a76.cortex-a55`（ARMv8.2-A）。
+- **Kryo 470 原生微架構指令集與熱路徑 `-O3`**：`arch/arm64/Makefile` 針對 2× Cortex-A76 + 6× Cortex-A55 指定 `-mcpu=cortex-a76.cortex-a55`（ARMv8.2-A）；並僅對熱路徑模組（`lib/zstd`、`lib/lz4`、`kernel/sched/fair|core`、`mm/`、`fs/`、`fs/f2fs/`、`net/core|ipv4`、`security/selinux/avc|hooks`、`drivers/gpu/msm`）精準套用 `-O3 -mno-global-merge`，避免盲開全核撐爆指令快取。
+- **清理無關 CPU Errata 與保留關鍵修正**：關閉非 Kryo 470（A53/A57/Cavium/Falkor 等）CPU Errata 以減少無謂分支，保留 Cortex-A76/A55 必要修正。
 - **KPM 符號表相容處理**：於 `scripts/kallsyms.c` 自動剝離 ThinLTO 產生的 `.llvm.<hash>` 後綴，確保 SukiSU-Nova **KPM 內核模組**可精準解析核心符號。
 - **安全熱路徑除錯精簡**：關閉 `SLUB_DEBUG`、`SCHED_DEBUG`、`IPC_LOGGING`、`QCOM_RTB`、`BLK_DEV_IO_TRACE`、`MSM_TZ_LOG`；**完整保留** `AUDIT`、`KALLSYMS_ALL`、`FTRACE`、`MEMCG`、`PSI` 與高通 SDE/PMIC 必要狀態節點，確保 Android 16 與 BPF 零異常。
 
@@ -52,8 +53,8 @@
   - 橫跨 46 個核心檔案完整移植多代頁面老化與回收機制。
   - 啟用 Kryo 470 ARMv8.2 硬體頁面存取旗標（`ARCH_HAS_HW_PTE_YOUNG` / `ARM64_HW_AFDBM`，`/sys/kernel/mm/lru_gen/enabled = 0x0003`）搭配 Bloom Filter，大幅降低 `kswapd` 掃描 CPU 成本。
   - 包含 Google Android ZRAM 換頁修正（`swap full` / `swap low` / `workingset` refault 統計）與 Yu Zhao 的 `lru_gen_migrate_mm` cgroup 競態修正。
-- **Linux 6.2 ZRAM 二次壓縮（`CONFIG_ZRAM_MULTI_COMP=y`）、`ZSTD v1.5.7` 升級與記憶體參數解鎖**：
-  - **冷熱雙層壓縮引擎 + 最新 `ZSTD v1.5.7`**：一級壓縮維持極速 **`lz4`**（`v1.9.4`），二級壓縮開機自動掛載高壓縮比 **`zstd`**，並將內核 `lib/zstd` 由 2017 年舊版 `v1.3.1` 完整跨代升級至 Linux 主線最新 **`v1.5.7`**（大幅提升壓縮吞吐與解壓速度），同時最佳化 `crypto/zstd` 滑動視窗省回約 19 MB 核心記憶體。
+- **Linux 6.2 ZRAM 二次壓縮（`CONFIG_ZRAM_MULTI_COMP=y`）、ARM64 NEON LZ4 解壓與 `ZSTD v1.5.7` 升級**：
+  - **冷熱雙層壓縮引擎 + ARM64 NEON 彙編加速 + 最新 `ZSTD v1.5.7`**：一級壓縮維持極速 **`lz4`**（`v1.9.4`），並移植 ARM64 NEON 組合語言快速解壓路徑 **`lib/lz4/lz4armv8/lz4armv8.S`**（含 `kernel_neon_begin/end` 與 128B 安全邊界檢查）；二級壓縮開機自動掛載高壓縮比 **`zstd`**，並將內核 `lib/zstd` 由 2017 年舊版 `v1.3.1` 完整跨代升級至 Linux 主線最新 **`v1.5.7`**，同時最佳化 `crypto/zstd` 滑動視窗省回約 19 MB 核心記憶體。
   - **省電佇列背景自動冷頁重壓**：內建 `INIT_DEFERRABLE_WORK` 省電延遲工作（預設每 `300` 秒巡檢一次，**絕不喚醒深度休眠**），自動針對閒置冷頁（`ZRAM_IDLE`）與難壓大頁（`ZRAM_HUGE`）背景重壓為 `zstd` 並執行 `zs_compact` 歸還實體記憶體。
   - 解鎖 `/proc/sys/vm/swappiness` 範圍至 **`0..200`**（預設 `100`），預設 `vm.page-cluster = 0`（單頁 4KB 低延遲換入）。
 
@@ -95,6 +96,8 @@
 ### 7. SukiSU-Nova + KPM + SUSFS v2.4.0（穩定度優先調校）
 - 自動同步上游 Forgejo **SukiSU-Nova**（預設 `builtin-old` 分支以完整支援 4.14 `CONFIG_KPM=y` 與 `CONFIG_KSU_FEATURE_ADBROOT=y`），含 Android 16 `vfs_statx_fd` 啟動修補。
 - **SUSFS v2.4.0**：啟用 `sus_path`、`sus_kstat`、`sus_map`、`open_redirect`、`spoof_uname`、`spoof_cmdline`、`hide_ksu_susfs_symbols`、`priority_uid_filter` 與 SELinux AVC 審計偽裝。
+- **FUSE 隱形字元防探測與 SELinux AVC 8 倍擴容**：於 `fs/fuse/dir.c` (`fuse_lookup`) 攔截利用 Unicode 隱形／零寬字元繞過檢查、試圖探測 `Android`/`data`/`obb`/`media` 套件目錄的偽裝路徑；並將 SELinux `AVC_CACHE_SLOTS` 與預設閾值由 `512` 擴容至 **`4096`**，提升 Android 16 高頻權限檢查快取命中率（且 `nlmsgtab.c` 已保留 `nlmsg_readpriv` / `nlmsg_getneigh` 權限控管）。
+- **VFS / F2FS 預設微調**：`sysctl_vfs_cache_pressure = 50`、`DEF_GC_THREAD_URGENT_SLEEP_TIME = 50` ms、`DEF_MIN_FSYNC_BLOCKS = 20`。
 - **日誌靜默與穩定性修正**：預設關閉 KernelSU 與 SUSFS `dmesg` 輸出、固定回報 `/proc/sys/kernel/tainted = 0`，並**移除會破壞 ART JIT 映射與引發 `NativeCheck` 閃退的舊版 `69_hide_stuff` 字串硬改與同步 `filp_open` Hook**。
 
 ---
